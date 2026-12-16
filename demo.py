@@ -139,6 +139,17 @@ def summarize(rows):
         'judge_mean':statistics.mean([r['judge']['score'] for r in rows if r.get('judge')]) if any(r.get('judge') for r in rows) else None
     }
 
+def fixture_rows(cases, run=None):
+    rows = []
+    for c in cases:
+        label = 'question' if c['id'] == 'T1' else c['expected']
+        raw = json.dumps({'label': label, 'explanation': f'Fixture determinista para {c["id"]} (sin IA).'}, ensure_ascii=False)
+        result = evaluate(raw, c)
+        if run is not None:
+            run.event('check', case=c['id'], **result)
+        rows.append({'id': c['id'], 'raw': raw, 'seconds': 0.0, **result})
+    return rows
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('mode',choices=['evaluate','optimize','fixture'])
@@ -173,6 +184,10 @@ def main():
 
         if a.mode=='evaluate':
             rows=batch(data['test'],OPT,not a.no_judge)
+            report={'metrics':summarize(rows),'rows':rows}
+        elif a.mode=='fixture':
+            rows=fixture_rows(data['test'],run)
+            run.save('partial.json',rows)
             report={'metrics':summarize(rows),'rows':rows}
         else:
             dev=batch(data['dev'],BASE,True)
